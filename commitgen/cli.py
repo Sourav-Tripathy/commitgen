@@ -46,7 +46,9 @@ def read_key() -> str:
     return ch
 
 
-def select_menu(options: list[tuple[str, str]], title: str = "Select an option:", window_size: int = 8) -> int:
+def select_menu(
+    options: list[tuple[str, str]], title: str = "Select an option:", window_size: int = 8
+) -> int:
     """Renders a navigable menu in the terminal using arrow keys."""
     sys.stdout.write("\033[?25l")
     sys.stdout.flush()
@@ -106,7 +108,6 @@ def select_menu(options: list[tuple[str, str]], title: str = "Select an option:"
         sys.stdout.flush()
 
     return selected_idx
-
 
 
 @click.group()
@@ -262,7 +263,7 @@ def init() -> None:
     provider_options = [
         ("ollama", "Ollama (Local models)"),
         ("openrouter", "OpenRouter (Cloud models)"),
-        ("gemini", "Google Gemini (Fast & free cloud models)")
+        ("gemini", "Google Gemini (Fast & free cloud models)"),
     ]
     provider_idx = select_menu(provider_options, "Choose default provider:")
     provider = provider_options[provider_idx][0]
@@ -319,6 +320,7 @@ def init() -> None:
                 console.print("Ollama is installed but not running.")
                 if Confirm.ask("Start Ollama service now?", default=True):
                     import subprocess
+
                     console.print("Please start 'ollama serve' in another terminal.")
             else:
                 console.print("[red]Ollama is NOT installed.[/red]")
@@ -345,7 +347,7 @@ def init() -> None:
             ("1", "Auto Free Router (routes dynamically to available free models - Recommended)"),
             ("2", "Select a specific Free Model"),
             ("3", "Select a specific Paid Model"),
-            ("4", "Enter model ID manually")
+            ("4", "Enter model ID manually"),
         ]
         mode_idx = select_menu(mode_options, "Select OpenRouter Model Mode:")
         mode = mode_options[mode_idx][0]
@@ -376,7 +378,9 @@ def init() -> None:
                 else:
                     limit = 40
                     model_options = [(m[0], f"{m[1]} ({m[0]})") for m in filtered_models[:limit]]
-                    sel_idx = select_menu(model_options, f"Select a {'Free' if is_free_target else 'Paid'} Model:")
+                    sel_idx = select_menu(
+                        model_options, f"Select a {'Free' if is_free_target else 'Paid'} Model:"
+                    )
                     model = model_options[sel_idx][0]
                     console.print(f"[green]Selected: {model}[/green]")
         else:
@@ -442,6 +446,62 @@ fi
 
     except Exception as e:
         console.print(f"[bold red]Error installing hook:[/bold red] {e}")
+
+
+@main.command()
+@click.option(
+    "--from-ref",
+    type=str,
+    help="Starting git reference (tag, commit, branch). Auto-detects latest tag if omitted.",
+)
+@click.option("--to-ref", type=str, default="HEAD", help="Ending git reference (defaults to HEAD).")
+@click.option("--output", type=click.Path(), help="Save generated changelog to a markdown file.")
+@click.option("--provider", type=str, help="Override default AI provider.")
+def changelog(from_ref: str | None, to_ref: str, output: str | None, provider: str | None) -> None:
+    """Generate a markdown changelog from git history"""
+    try:
+        handler = GitHandler()
+        if not handler.repo:
+            console.print("[bold red]Error: Not in a valid git repository.[/bold red]")
+            return
+
+        # Auto-detect latest tag if from_ref is not specified
+        start_ref = from_ref
+        if not start_ref:
+            start_ref = handler.get_latest_tag()
+            if start_ref:
+                console.print(f"[cyan]Auto-detected latest tag: [bold]{start_ref}[/bold][/cyan]")
+            else:
+                console.print("[cyan]No git tags found. Fetching the last 50 commits...[/cyan]")
+
+        # Fetch commits
+        commits = handler.get_commits_between(start_ref, to_ref)
+        if not commits:
+            console.print("[yellow]No commits found in the specified range.[/yellow]")
+            return
+
+        console.print(f"[cyan]Fetched {len(commits)} commits. Generating changelog...[/cyan]")
+
+        # Generate changelog using LLM
+        from commitgen.core.message_generator import MessageGenerator
+
+        config_manager = ConfigManager()
+        generator = MessageGenerator(config_manager)
+
+        changelog_content = generator.generate_changelog(commits, provider_override=provider)
+
+        # Output to terminal or file
+        if output:
+            out_path = Path(output)
+            out_path.write_text(changelog_content, encoding="utf-8")
+            console.print(f"[bold green]✓ Changelog successfully written to {output}![/bold green]")
+        else:
+            console.print("\n[bold green]--- Generated Changelog ---[/bold green]")
+            console.print(changelog_content)
+            console.print("[bold green]---------------------------[/bold green]")
+
+    except Exception as e:
+        console.print(f"[bold red]Error generating changelog:[/bold red] {e}")
 
 
 if __name__ == "__main__":

@@ -69,3 +69,22 @@ Recent changes:
 {file_summary}
 
 Generate an improved commit message:"""
+
+
+# For generating changelogs
+CHANGELOG_PROMPT = """You are an expert technical writer.
+Given the following list of git commit messages, generate a professional, structured markdown changelog.
+
+Group the changes into logical sections:
+- 🚀 Features
+- 🐛 Bug Fixes
+- 📝 Documentation
+- ⚡ Performance Improvements
+- 🔧 Maintenance & Chores
+
+Only include sections that have changes. Make the summaries clear, reader-friendly, and concise. Do not include individual commit hashes.
+
+Commit messages:
+{commits}
+
+Changelog:"""

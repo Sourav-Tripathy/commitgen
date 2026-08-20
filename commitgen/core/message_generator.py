@@ -83,16 +83,54 @@ class MessageGenerator:
                 f"is not available. Check configuration."
             )
 
+        # Construct system prompt dynamically
+        from commitgen.prompts.system_prompts import BASE_SYSTEM_PROMPT
+
+        system_prompt = BASE_SYSTEM_PROMPT
+        if self.config.general.custom_instructions:
+            system_prompt += f"\n\nAdditional Team/Project Guidelines:\n{self.config.general.custom_instructions}"
+
         # Generate message
         last_message = self.git_handler.get_last_commit_message() if amend else ""
         commit_message = provider.generate_commit_message(
-            diff, file_summary, amend=amend, last_message=last_message
+            diff, file_summary, amend=amend, last_message=last_message, system_prompt=system_prompt
         )
 
         # Validate and format
         commit_message = self._validate_and_format(commit_message)
 
         return commit_message
+
+    def generate_changelog(self, commits: list[str], provider_override: str | None = None) -> str:
+        """
+        Generate a markdown changelog from a list of commit messages using the active provider.
+        """
+        if not commits:
+            return "No commits found to generate changelog."
+
+        # Get provider
+        provider = self._get_provider(provider_override)
+
+        # Check availability
+        if not provider.is_available():
+            raise ValueError(
+                f"Provider '{provider_override or self.config.general.provider}' "
+                f"is not available. Check configuration."
+            )
+
+        from commitgen.prompts.system_prompts import CHANGELOG_PROMPT
+
+        # Build prompt
+        commit_list_str = "\n".join([f"- {c}" for c in commits])
+        prompt = CHANGELOG_PROMPT.format(commits=commit_list_str)
+        system_prompt = "You are an expert at writing clear, release-ready developer changelogs in Markdown format."
+
+        # Reuse provider interface to send the query
+        changelog = provider.generate_commit_message(
+            diff=prompt, file_summary="", system_prompt=system_prompt
+        )
+
+        return changelog
 
     def _validate_and_format(self, message: str) -> str:
         """Ensure message follows conventions and length limits"""

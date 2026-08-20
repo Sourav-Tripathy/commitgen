@@ -78,10 +78,13 @@ class OpenRouterProvider(BaseProvider):
         context: str | None = None,
         amend: bool = False,
         last_message: str = "",
+        system_prompt: str | None = None,
     ) -> str:
         """Generate commit message using OpenRouter API"""
         if not self.is_available() or not self.client:
             raise ValueError("OpenRouter API key not configured")
+
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
 
         if amend:
             user_prompt = AMEND_PROMPT.format(
@@ -107,7 +110,7 @@ Generate a conventional commit message."""
         response = self.client.chat.completions.create(
             model=self.model,
             messages=[
-                {"role": "system", "content": BASE_SYSTEM_PROMPT},
+                {"role": "system", "content": active_sys_prompt},
                 {"role": "user", "content": user_prompt},
             ],
             extra_headers=extra_headers,

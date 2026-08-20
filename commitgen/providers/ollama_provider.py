@@ -111,7 +111,9 @@ class OllamaProvider(BaseProvider):
         small_indicators = ["1b", "2b", "0.5b", "1.5b", "mini", "small"]
         return any(indicator in self.model.lower() for indicator in small_indicators)
 
-    def _generate_with_chunking(self, diff: str, file_summary: str) -> str:
+    def _generate_with_chunking(
+        self, diff: str, file_summary: str, system_prompt: str | None = None
+    ) -> str:
         """
         For small models: chunk diff, generate messages per chunk, combine
 
@@ -134,9 +136,12 @@ class OllamaProvider(BaseProvider):
             file_descriptions="\n".join([f"- {s}" for s in chunk_summaries])
         )
 
-        return self._call_ollama(final_prompt, BASE_SYSTEM_PROMPT)
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
+        return self._call_ollama(final_prompt, active_sys_prompt)
 
-    def _generate_direct(self, diff: str, file_summary: str) -> str:
+    def _generate_direct(
+        self, diff: str, file_summary: str, system_prompt: str | None = None
+    ) -> str:
         """For large models: send full diff"""
         prompt = f"""File changes summary:
 {file_summary}
@@ -145,7 +150,8 @@ Git diff:
 {diff}
 
 Generate a conventional commit message for these changes."""
-        return self._call_ollama(prompt, BASE_SYSTEM_PROMPT)
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
+        return self._call_ollama(prompt, active_sys_prompt)
 
     def generate_commit_message(
         self,
@@ -154,31 +160,34 @@ Generate a conventional commit message for these changes."""
         context: str | None = None,
         amend: bool = False,
         last_message: str = "",
+        system_prompt: str | None = None,
     ) -> str:
         """
         Main entry point - routes to chunking or direct based on model size
         """
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
+
         if amend:
             prompt = AMEND_PROMPT.format(current_message=last_message, file_summary=file_summary)
             if diff.strip():
                 # Append diff details if available for better accuracy
                 prompt += f"\n\nDiff details:\n{diff[:3000]}"
-            return self._call_ollama(prompt, BASE_SYSTEM_PROMPT)
+            return self._call_ollama(prompt, active_sys_prompt)
 
         # If diff is empty, maybe only file renames or deletions without content change
         if not diff.strip() and file_summary:
             # Just use file summary
             return self._call_ollama(
                 f"Generate a commit message based on this summary:\n{file_summary}",
-                BASE_SYSTEM_PROMPT,
+                active_sys_prompt,
             )
 
         if self._is_small_model():  # and token count > context window
             # simple check for now: always chunk for small models if diff is large enough
             # but wait, logic should be robust.
-            return self._generate_with_chunking(diff, file_summary)
+            return self._generate_with_chunking(diff, file_summary, system_prompt)
         else:
-            return self._generate_direct(diff, file_summary)
+            return self._generate_direct(diff, file_summary, system_prompt)
 
     def _call_ollama(self, prompt: str, system_prompt: str) -> str:
         """Make API call to Ollama"""

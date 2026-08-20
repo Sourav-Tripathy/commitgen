@@ -30,12 +30,15 @@ class GeminiProvider(BaseProvider):
         context: str | None = None,
         amend: bool = False,
         last_message: str = "",
+        system_prompt: str | None = None,
     ) -> str:
         if not self.is_available():
             raise ValueError(
                 "Google Gemini API key not configured. "
                 "Set it in config or via GEMINI_API_KEY environment variable."
             )
+
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
 
         if amend:
             user_prompt = AMEND_PROMPT.format(
@@ -56,7 +59,7 @@ Generate a conventional commit message."""
         headers = {"Content-Type": "application/json"}
         payload: dict[str, Any] = {
             "contents": [{"parts": [{"text": user_prompt}]}],
-            "systemInstruction": {"parts": [{"text": BASE_SYSTEM_PROMPT}]},
+            "systemInstruction": {"parts": [{"text": active_sys_prompt}]},
             "generationConfig": {"temperature": 0.7, "maxOutputTokens": 200},
         }
 

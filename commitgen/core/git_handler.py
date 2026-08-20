@@ -137,6 +137,31 @@ class GitHandler:
             pass
         return files
 
+    def get_latest_tag(self) -> str | None:
+        """Get the name of the latest tag in the repository"""
+        if not self.repo:
+            return None
+        try:
+            tags = sorted(self.repo.tags, key=lambda t: t.commit.committed_date)
+            if tags:
+                return str(tags[-1].name)
+            return None
+        except Exception:
+            return None
+
+    def get_commits_between(self, from_ref: str | None, to_ref: str = "HEAD") -> list[str]:
+        """Get list of commit messages between two references"""
+        if not self.repo:
+            return []
+        try:
+            if from_ref:
+                commits = list(self.repo.iter_commits(f"{from_ref}..{to_ref}"))
+            else:
+                commits = list(self.repo.iter_commits(to_ref, max_count=50))
+            return [str(c.message).strip() for c in commits if c.message]
+        except Exception:
+            return []
+
     def commit_with_message(self, message: str) -> bool:
         """Execute git commit with message"""
         if not self.repo:

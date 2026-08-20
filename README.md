@@ -103,6 +103,19 @@ commitgen config --set general.provider=gemini
 commitgen config --set openrouter.model=openrouter/free
 ```
 
+### Project-Specific Guidelines & Overrides
+
+You can share commit style guidelines with your entire team by checking in a `.commitgen.toml` or `commitgen.toml` file at the root of your git repository. CommitGen automatically merges these settings on top of the user's global config.
+
+Example `.commitgen.toml`:
+
+```toml
+[general]
+conventional_commits = true
+max_length = 72
+custom_instructions = "Prefix each commit message with JIRA-XYZ: or LINEAR-[ID]: (replace XYZ or ID with the active ticket identifier)."
+```
+
 ### Reset Configuration
 
 If you want to restore default settings:
@@ -123,6 +136,18 @@ commitgen config --reset
   commitgen commit --amend
   ```
   If staged changes are present, it merges them into the context. If no staged changes are present, it pulls the diff of the last commit to rewrite/refine the message.
+
+- **Dynamic Changelog Generation**: Auto-compile git history into release-ready markdown changelogs (grouped into Features, Bug Fixes, Docs, Chores, etc.).
+  ```bash
+  # Generate a changelog from the latest tag to HEAD
+  commitgen changelog
+
+  # Generate a changelog between specific tags/branches
+  commitgen changelog --from-ref v1.0.0 --to-ref v1.1.0
+
+  # Save the generated changelog directly to a file
+  commitgen changelog --output CHANGELOG.md
+  ```
 
 - **Hook Mode**: If installed, the pre-configured git hook runs `commitgen commit --hook <temp_file> --hook-source <source>` in non-interactive mode. It fails gracefully (exits with code 0) if keys are missing or offline to make sure it never blocks your normal commit workflow.
 

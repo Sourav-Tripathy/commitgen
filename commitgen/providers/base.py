@@ -18,6 +18,7 @@ class BaseProvider(ABC):
         context: str | None = None,
         amend: bool = False,
         last_message: str = "",
+        system_prompt: str | None = None,
     ) -> str:
         """
         Generate commit message from diff
