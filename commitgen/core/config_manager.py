@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Any
+
 import toml
 from pydantic import BaseModel, Field
-import os
+
 
 class OllamaConfig(BaseModel):
     model: str = "llama3.2:1b"
@@ -11,12 +14,17 @@ class OllamaConfig(BaseModel):
     max_tokens_per_chunk: int = 1000
 
 
-
 class OpenRouterConfig(BaseModel):
     api_key: str = ""
-    model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    model: str = "openrouter/free"
     site_url: str = ""
     site_name: str = "commitgen"
+
+
+class GeminiConfig(BaseModel):
+    api_key: str = ""
+    model: str = "gemini-1.5-flash"
+
 
 class GeneralConfig(BaseModel):
     provider: str = "ollama"
@@ -24,24 +32,28 @@ class GeneralConfig(BaseModel):
     conventional_commits: bool = True
     language: str = "en"
 
+
 class AdvancedConfig(BaseModel):
     filter_generated_files: bool = True
     filter_lock_files: bool = True
     filter_minified: bool = True
     chunk_large_diffs: bool = True
 
+
 class Config(BaseModel):
     general: GeneralConfig = Field(default_factory=GeneralConfig)
     ollama: OllamaConfig = Field(default_factory=OllamaConfig)
     openrouter: OpenRouterConfig = Field(default_factory=OpenRouterConfig)
+    gemini: GeminiConfig = Field(default_factory=GeminiConfig)
     advanced: AdvancedConfig = Field(default_factory=AdvancedConfig)
 
+
 class ConfigManager:
-    def __init__(self):
+    def __init__(self) -> None:
         self.config_dir = Path.home() / ".config" / "commitgen"
         self.config_file = self.config_dir / "config.toml"
-        self._config_cache: Optional[Config] = None
-        
+        self._config_cache: Config | None = None
+
     def load(self) -> Config:
         """Load configuration from file or create default"""
         if self._config_cache:
@@ -58,7 +70,7 @@ class ConfigManager:
         except Exception:
             # If load fails, return default but warn? For now just default
             return self._create_default()
-    
+
     def _create_default(self) -> Config:
         """Create and save default configuration"""
         default_config = Config()
@@ -71,7 +83,7 @@ class ConfigManager:
         with open(self.config_file, "w") as f:
             toml.dump(config.model_dump(), f)
         self._config_cache = config
-    
+
     def get(self, key: str) -> Any:
         """Get a specific config value (dot notation)"""
         config = self.load()
@@ -85,20 +97,20 @@ class ConfigManager:
             else:
                 return None
         return value
-    
+
     def set(self, key: str, value: Any) -> None:
         """Set a specific config value (dot notation)"""
         config = self.load()
         parts = key.split(".")
         target = config
-        
+
         # Navigate to the parent of the target key
         for part in parts[:-1]:
             if hasattr(target, part):
                 target = getattr(target, part)
             else:
                 raise ValueError(f"Invalid config key: {key}")
-        
+
         final_key = parts[-1]
         if hasattr(target, final_key):
             # Try to cast value to the correct type
@@ -107,7 +119,7 @@ class ConfigManager:
                 value = value.lower() == "true"
             elif isinstance(current_value, int) and isinstance(value, str):
                 value = int(value)
-                
+
             setattr(target, final_key, value)
             self.save(config)
         else:

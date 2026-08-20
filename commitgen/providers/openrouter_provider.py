@@ -1,7 +1,10 @@
-from typing import Optional
+from __future__ import annotations
+
 from openai import OpenAI
+
+from commitgen.prompts.system_prompts import AMEND_PROMPT, BASE_SYSTEM_PROMPT
 from commitgen.providers.base import BaseProvider
-from commitgen.prompts.system_prompts import BASE_SYSTEM_PROMPT
+
 
 class OpenRouterProvider(BaseProvider):
     """
@@ -10,39 +13,84 @@ class OpenRouterProvider(BaseProvider):
     - meta-llama/llama-3.1-8b-instruct:free
     - microsoft/phi-3-mini-128k-instruct:free
     """
-    
+
+    @staticmethod
+    def get_available_models() -> list[tuple[str, str, bool]]:
+        """
+        Fetch all available models from OpenRouter API.
+        Returns:
+            list of (model_id, model_name, is_free)
+        """
+        import requests
+
+        try:
+            response = requests.get("https://openrouter.ai/api/v1/models", timeout=10)
+            response.raise_for_status()
+            models_data = response.json().get("data", [])
+
+            models = []
+            for m in models_data:
+                model_id = str(m.get("id", ""))
+                name = str(m.get("name", ""))
+                pricing = m.get("pricing", {})
+
+                try:
+                    prompt_price = float(pricing.get("prompt", 0))
+                    completion_price = float(pricing.get("completion", 0))
+                    is_free = prompt_price == 0.0 and completion_price == 0.0
+                except (ValueError, TypeError):
+                    is_free = False
+
+                if model_id:
+                    models.append((model_id, name or model_id, is_free))
+            return models
+        except Exception:
+            return []
+
     def __init__(self, config: dict):
         super().__init__(config)
-        self.api_key = config.get('api_key', '')
-        self.model = config.get('model', 'google/gemma-3-27b-it:free')
-        self.site_url = config.get('site_url', '')
-        self.site_name = config.get('site_name', 'commitgen')
-        
+        self.api_key = config.get("api_key", "")
+        if not self.api_key:
+            import os
+
+            self.api_key = os.getenv("OPENROUTER_API_KEY", "")
+
+        self.model: str = config.get("model", "openrouter/free")
+        self.site_url = config.get("site_url", "")
+        self.site_name = config.get("site_name", "commitgen")
+        self.client: OpenAI | None = None
+
         if self.api_key:
-            self.client = OpenAI(
-                base_url="https://openrouter.ai/api/v1",
-                api_key=self.api_key
-            )
+            self.client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=self.api_key)
         else:
             self.client = None
-    
+
     def is_available(self) -> bool:
         return bool(self.api_key and self.client)
-    
+
     def get_model_name(self) -> str:
         return self.model
-    
+
     def generate_commit_message(
-        self, 
-        diff: str, 
+        self,
+        diff: str,
         file_summary: str,
-        context: Optional[str] = None
+        context: str | None = None,
+        amend: bool = False,
+        last_message: str = "",
     ) -> str:
         """Generate commit message using OpenRouter API"""
-        if not self.is_available():
+        if not self.is_available() or not self.client:
             raise ValueError("OpenRouter API key not configured")
-        
-        user_prompt = f"""File changes:
+
+        if amend:
+            user_prompt = AMEND_PROMPT.format(
+                current_message=last_message, file_summary=file_summary
+            )
+            if diff.strip():
+                user_prompt += f"\n\nDiff details:\n{diff[:3000]}"
+        else:
+            user_prompt = f"""File changes:
 {file_summary}
 
 Diff:
@@ -60,10 +108,11 @@ Generate a conventional commit message."""
             model=self.model,
             messages=[
                 {"role": "system", "content": BASE_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt}
+                {"role": "user", "content": user_prompt},
             ],
             extra_headers=extra_headers,
-            max_tokens=200
+            max_tokens=200,
         )
-        
-        return response.choices[0].message.content.strip()
+
+        content = response.choices[0].message.content
+        return content.strip() if content else ""

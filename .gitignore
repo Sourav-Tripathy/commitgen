@@ -50,3 +50,6 @@ config.toml
 # Local Config
 commitgen/config.toml
 .venv/
+.ruff_cache/
+.mypy_cache/
+
