@@ -125,9 +125,9 @@ class MessageGenerator:
         prompt = CHANGELOG_PROMPT.format(commits=commit_list_str)
         system_prompt = "You are an expert at writing clear, release-ready developer changelogs in Markdown format."
 
-        # Reuse provider interface to send the query
-        changelog = provider.generate_commit_message(
-            diff=prompt, file_summary="", system_prompt=system_prompt
+        # Use provider interface to send the query
+        changelog = provider.generate_text(
+            prompt=prompt, system_prompt=system_prompt
         )
 
         return changelog

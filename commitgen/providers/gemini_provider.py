@@ -72,3 +72,28 @@ Generate a conventional commit message."""
             return str(content).strip()
         except (KeyError, IndexError, TypeError):
             raise ValueError(f"Failed to parse response from Gemini API: {res_data}")
+
+    def generate_text(self, prompt: str, system_prompt: str | None = None) -> str:
+        """Send a raw prompt to Google Gemini API"""
+        if not self.is_available():
+            raise ValueError("Google Gemini API key not configured.")
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+        headers = {"Content-Type": "application/json"}
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
+
+        payload: dict[str, Any] = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "systemInstruction": {"parts": [{"text": active_sys_prompt}]},
+            "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1000},
+        }
+
+        response = requests.post(url, headers=headers, json=payload, timeout=30)
+        response.raise_for_status()
+        res_data = response.json()
+
+        try:
+            content = res_data["candidates"][0]["content"]["parts"][0]["text"]
+            return str(content).strip()
+        except (KeyError, IndexError, TypeError):
+            raise ValueError(f"Failed to parse response from Gemini API: {res_data}")

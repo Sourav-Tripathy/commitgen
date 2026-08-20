@@ -119,3 +119,28 @@ Generate a conventional commit message."""
 
         content = response.choices[0].message.content
         return content.strip() if content else ""
+
+    def generate_text(self, prompt: str, system_prompt: str | None = None) -> str:
+        """Send a raw prompt to OpenRouter"""
+        if not self.is_available() or not self.client:
+            raise ValueError("OpenRouter API key not configured")
+
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
+        extra_headers = {}
+        if self.site_url:
+            extra_headers["HTTP-Referer"] = self.site_url
+        if self.site_name:
+            extra_headers["X-Title"] = self.site_name
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": active_sys_prompt},
+                {"role": "user", "content": prompt},
+            ],
+            extra_headers=extra_headers,
+            max_tokens=1000,
+        )
+
+        content = response.choices[0].message.content
+        return content.strip() if content else ""

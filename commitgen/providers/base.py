@@ -39,3 +39,13 @@ class BaseProvider(ABC):
     @abstractmethod
     def get_model_name(self) -> str:
         """Get the model being used"""
+
+    @abstractmethod
+    def generate_text(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+    ) -> str:
+        """
+        Send a raw prompt to the LLM.
+        """

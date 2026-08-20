@@ -3,6 +3,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import time
+from typing import Any
 
 import ollama
 
@@ -189,12 +190,17 @@ Generate a conventional commit message for these changes."""
         else:
             return self._generate_direct(diff, file_summary, system_prompt)
 
-    def _call_ollama(self, prompt: str, system_prompt: str) -> str:
+    def generate_text(self, prompt: str, system_prompt: str | None = None) -> str:
+        """Send a raw prompt to Ollama"""
+        active_sys_prompt = system_prompt or BASE_SYSTEM_PROMPT
+        return self._call_ollama(prompt, active_sys_prompt, max_tokens=1000)
+
+    def _call_ollama(self, prompt: str, system_prompt: str, max_tokens: int = 200) -> str:
         """Make API call to Ollama"""
         # Define base options
-        options = {
+        options: dict[str, Any] = {
             "temperature": 0.7,
-            "num_predict": 200,
+            "num_predict": max_tokens,
         }
 
         # Check if CPU mode is forced in config or if we should auto-retry
