@@ -7,7 +7,7 @@ __author__ = "Sourav Tripathy"
 __license__ = "MIT"
 
 # Use lazy loading or ensure dependencies are there
-from commitgen.core.message_generator import generate_commit_message
 from commitgen.core.config_manager import ConfigManager
+from commitgen.core.message_generator import generate_commit_message
 
-__all__ = ["generate_commit_message", "ConfigManager"]
+__all__ = ["ConfigManager", "generate_commit_message"]
