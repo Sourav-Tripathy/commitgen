@@ -2,7 +2,7 @@
 CommitGen - AI-powered git commit message generator
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __author__ = "Sourav Tripathy"
 __license__ = "MIT"
 
